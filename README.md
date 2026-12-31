@@ -33,9 +33,21 @@
 
 ## 快速开始
 
-### 直接运行
+### 使用安装包（推荐）
 
-运行 `MCSessionRelay.exe`（Windows 10/11 64 位）。请从 [GitHub Releases](https://github.com/waaous/mc-session-relay/releases/latest) 下载最新的可执行文件或便携压缩包；源码仓库不提交二进制文件，克隆源码后请按下方步骤运行或打包。首次启动会在 `%LOCALAPPDATA%\MCSessionRelay` 下创建配置、日志和加密令牌文件。
+从 [GitHub Releases](https://github.com/waaous/mc-session-relay/releases/latest) 下载 `MCSessionRelay-Setup-1.0.0.exe` 并双击运行：
+
+- 默认按当前 Windows 用户安装到 `%LOCALAPPDATA%\Programs\MCSessionRelay`，**不需要管理员权限**。
+- 自动创建开始菜单快捷方式，可选创建桌面快捷方式；安装完成后可勾选直接启动。
+- 在“设置 → 应用 → 已安装的应用”中可找到“MC 会话中继”，或使用开始菜单中的卸载快捷方式。卸载会删除程序文件、快捷方式和卸载注册表项，但**保留** `%LOCALAPPDATA%\MCSessionRelay` 下的配置、日志与加密令牌；如需彻底清除，请先在应用内“退出登录”，再手动删除该数据目录。
+- 安装包当前**没有代码签名**，Windows SmartScreen 可能提示“未知发布者”。只有在确认文件来自本仓库 Releases 且 SHA-256 与 Release 说明一致时才继续运行（“更多信息 → 仍要运行”）。
+- 升级时运行新版本安装包即可，用户配置与令牌不会被覆盖。
+
+### 直接运行（便携 EXE）
+
+也可以从 [GitHub Releases](https://github.com/waaous/mc-session-relay/releases/latest) 下载免安装的 `MCSessionRelay.exe` 或便携压缩包直接运行（Windows 10/11 64 位）。源码仓库不提交二进制文件，克隆源码后请按下方步骤运行或打包。首次启动会在 `%LOCALAPPDATA%\MCSessionRelay` 下创建配置、日志和加密令牌文件。
+
+完成安装或解压后，按以下步骤使用：
 
 1. 在主界面点击 **登录 Microsoft**。
 2. 浏览器会自动打开 Microsoft 登录页（也可点击“打开登录页”）。输入界面显示的一次性代码，并用拥有 Minecraft Java Edition 的 Microsoft 账号完成授权。
@@ -67,6 +79,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 
 `build.ps1` 会先运行全部测试，再用 PyInstaller 生成单文件 `dist\MCSessionRelay.exe`。`tools/generate_icon.py` 可重新生成图标（仅开发时需要 Pillow；运行时不需要）。
 
+生成 EXE 安装包需要安装 **Inno Setup 6.5+**（本次使用 6.7.4 构建；`ISCC.exe` 位于默认安装目录时会被自动找到，也可通过环境变量 `ISCC` 指定）。先构建上面的主程序，再运行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build-installer.ps1
+```
+
+也可以一步完成（需要已安装 Inno Setup）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Installer
+```
+
+安装包输出为 `dist\MCSessionRelay-Setup-1.0.0.exe`。安装脚本位于 `installer/MCSessionRelay.iss`，界面使用简体中文/英文。
+
 打包后的可执行文件也带有无需网络、无需账号的自检：
 
 ```powershell
@@ -96,7 +122,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 
 - Windows 64 位、Python 3.12 或更新版本（64 位，含 Tkinter）。
 - 运行依赖：`cryptography>=43.0`。
-- 测试/打包依赖：`pytest`、`pyinstaller`；重新生成图标另需 Pillow。
+- 测试/打包依赖：`pytest`、`pyinstaller`；生成 EXE 安装包另需 Inno Setup 6.5+；重新生成图标另需 Pillow。
 - 打包命令：
 
 ```powershell
@@ -265,6 +291,13 @@ Ping/Pong 往返：15.0 ms
 
 这说明目标在交付时确实使用协议 765 且启用正版加密校验。**使用真实正版账号的登录、3c3u.org 实机在线与完整游戏客户端实机中继需要用户自己的 Microsoft 账号授权，交付环境未执行这一步**；GUI 的桌面截图验收也因当前会话未获得屏幕访问授权而未进行，界面通过上述 Tk 组件级测试、透明隐藏窗口几何检查，以及打包 EXE 内置的 `--gui-smoke-test`（在隐藏窗口中构建真实主界面）验证。
 
+安装包已完成构建与安装/卸载验证：
+
+- 使用 Inno Setup 6.7.4 生成 `MCSessionRelay-Setup-1.0.0.exe`，支持简体中文/英文向导。
+- 在临时目录静默安装成功，安装后的 `MCSessionRelay.exe` 与发布 EXE 的 SHA-256 一致；安装后的主程序 `--self-test` 与 `--gui-smoke-test` 均通过。
+- 静默卸载成功，安装目录与卸载注册表项均已移除。
+- 安装包当前未签名（`NotSigned`），首次运行可能触发 Windows SmartScreen 提示。
+
 ## 目录结构
 
 ```text
@@ -288,6 +321,11 @@ tools/
   generate_icon.py         图标生成（仅开发）
 assets/                    图标
 dist/MCSessionRelay.exe    打包后的 Windows 可执行文件（由 build.ps1 生成，不提交到 Git）
+dist/MCSessionRelay-Setup-1.0.0.exe  安装包（由 build-installer.ps1 生成，不提交到 Git）
+installer/
+  MCSessionRelay.iss       Inno Setup 安装脚本
+  ChineseSimplified.isl    官方仓库中的简体中文语言文件（原作者 Zhenghan Yang / Kira，文件头保留）
+build-installer.ps1        生成 EXE 安装包
 ```
 
 ## 已知边界与安全提醒
@@ -297,6 +335,7 @@ dist/MCSessionRelay.exe    打包后的 Windows 可执行文件（由 build.ps1 
 - 中继在登录前只解析握手与 Login Start；之后不解析、不修改加密内容，也不缓存完整游戏数据包。它不做抗 DPI、混淆、反检测或隐藏流量；不要把本地监听暴露到不可信网络。
 - 服务器列表查询使用临时上游 TCP 连接，不消耗账号登录槽位；本地登录客户端使用单账号互斥门，同一时间只允许一个中继客户端。
 - 本工具不实现“多账号池”“自动聊天”“自动移动”“绕过封禁”“伪造正版验证”等功能。
+- 安装包与主程序均未做代码签名；如 Windows SmartScreen 提示未知发布者，请先核对 Release 页面 SHA-256。安装包默认按当前用户安装，不写入系统级目录。
 
 ## 作者与 AI 生成声明
 

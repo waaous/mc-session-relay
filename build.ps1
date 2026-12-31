@@ -1,6 +1,7 @@
 param(
     [switch]$SkipTests,
-    [switch]$NoClean
+    [switch]$NoClean,
+    [switch]$Installer
 )
 
 # ASCII-only on purpose: Windows PowerShell 5.1 misreads BOM-less UTF-8 scripts.
@@ -42,3 +43,8 @@ if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed." }
 
 Write-Host ""
 Write-Host "Built: $(Join-Path $PSScriptRoot 'dist\MCSessionRelay.exe')"
+
+if ($Installer) {
+    & (Join-Path $PSScriptRoot "build-installer.ps1") -SkipTests
+    if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw "Installer build failed." }
+}
