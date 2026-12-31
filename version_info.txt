@@ -1,0 +1,30 @@
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(1, 0, 0, 0),
+    prodvers=(1, 0, 0, 0),
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable(
+        '080404b0',
+        [
+          StringStruct('CompanyName', 'MC Session Relay'),
+          StringStruct('FileDescription', 'Minecraft Java 1.20.4 连接保持与本地中继'),
+          StringStruct('FileVersion', '1.0.0'),
+          StringStruct('InternalName', 'MCSessionRelay'),
+          StringStruct('LegalCopyright', 'Personal utility. Not affiliated with Mojang, Microsoft, or 3c3u.org.'),
+          StringStruct('OriginalFilename', 'MCSessionRelay.exe'),
+          StringStruct('ProductName', 'MC 会话中继'),
+          StringStruct('ProductVersion', '1.0.0')
+        ]
+      )
+    ]),
+    VarFileInfo([VarStruct('Translation', [2052, 1200])])
+  ]
+)
