@@ -1,8 +1,9 @@
-"""Minecraft Java 1.20.4 (protocol 765) wire primitives.
+"""Minecraft Java wire primitives for the 1.20.4 keep-alive endpoint.
 
 Only the packet shapes needed by the headless keep-alive client and the local
 handshake sniffer are parsed. Everything after the local client's Login Start
-is relayed as an opaque, ordered byte stream.
+is relayed as an opaque, ordered byte stream, so local clients may use any
+protocol version accepted by the target server.
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ import uuid
 import zlib
 from dataclasses import dataclass
 from typing import Any
+
+from .constants import SUPPORTED_PROTOCOL
 
 MAX_FRAME_SIZE = 8 * 1024 * 1024
 MAX_UNCOMPRESSED_SIZE = 16 * 1024 * 1024
@@ -556,7 +559,8 @@ def parse_handshake_body(body: bytes) -> HandshakeInfo:
     server_port = reader.read_u16()
     next_state = reader.read_varint()
     reader.finish("握手包")
-    if next_state not in (1, 2):
+    # 1 = status, 2 = login, 3 = transfer (introduced in 1.20.5).
+    if next_state not in (1, 2, 3):
         raise ProtocolError("握手 next_state 无效")
     return HandshakeInfo(protocol_version, server_address, server_port, next_state)
 
@@ -611,16 +615,36 @@ def rewrite_handshake(info: HandshakeInfo, target_host: str, target_port: int) -
 @dataclass(frozen=True)
 class LoginStartInfo:
     username: str
-    uuid: uuid.UUID
+    uuid: uuid.UUID | None
 
 
-def parse_login_start_body(body: bytes) -> LoginStartInfo:
+def parse_login_start_body(
+    body: bytes, *, protocol_version: int = SUPPORTED_PROTOCOL
+) -> LoginStartInfo:
+    """Parse the account fields needed for the local same-account gate.
+
+    Login Start has changed across Java Edition versions:
+
+    * protocol <= 760 (1.19.2 and older): Name only
+    * protocol 761-763 (1.19.3-1.20.1): Name + Has-UUID flag + optional UUID
+    * protocol >= 764 (1.20.2+): Name + UUID
+
+    Any trailing fields introduced by newer clients are deliberately ignored
+    here; the original Login Start frame is forwarded byte-for-byte. The
+    helper is only used to answer "is this the same account?".
+    """
+
     reader = ByteReader(body)
     if reader.read_varint() != 0x00:
         raise ProtocolError("Login Start 包 ID 不是 0x00")
     username = reader.read_string(max_chars=16, max_bytes=64)
-    player_uuid = reader.read_uuid()
-    reader.finish("Login Start 包")
+    if protocol_version >= 764:
+        player_uuid: uuid.UUID | None = reader.read_uuid()
+    elif protocol_version >= 761:
+        has_uuid = reader.read_bool()
+        player_uuid = reader.read_uuid() if has_uuid else None
+    else:
+        player_uuid = None
     if not username:
         raise ProtocolError("用户名为空")
     return LoginStartInfo(username, player_uuid)

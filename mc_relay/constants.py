@@ -4,7 +4,7 @@ from __future__ import annotations
 
 APP_NAME = "MC 会话中继"
 APP_ID = "MCSessionRelay"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 DEFAULT_TARGET_HOST = "3c3u.org"
 DEFAULT_TARGET_PORT = 25565

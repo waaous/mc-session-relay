@@ -12,10 +12,12 @@ from pathlib import Path
 
 import pytest
 
+from mc_relay.auth import MinecraftProfile
 from mc_relay.config import AppConfig, validate_config
-from mc_relay.engine import RelayEngine, RuntimeStatus
+from mc_relay.engine import RelayEngine, RuntimeStatus, login_matches_profile
 from mc_relay.protocol import (
     ByteReader,
+    LoginStartInfo,
     PacketConnection,
     RelayProtocolError,
     format_chat_json,
@@ -161,7 +163,10 @@ def test_bot_connects_online_answers_keepalive_and_cleanly_stops(server, tmp_pat
     wait_until(lambda: len(server.snapshot()["active_logins"]) == 0, timeout=5.0)
 
 
-def test_local_client_handoff_relays_encrypted_traffic_then_resumes_bot(server, tmp_path: Path) -> None:
+@pytest.mark.parametrize("client_protocol", [765, 774])
+def test_local_client_handoff_relays_encrypted_traffic_then_resumes_bot(
+    server, tmp_path: Path, client_protocol: int
+) -> None:
     engine, _auth, _http, _session, _statuses, config = _make_engine(tmp_path, server)
     assert engine.start()
     _wait_online(engine)
@@ -182,6 +187,7 @@ def test_local_client_handoff_relays_encrypted_traffic_then_resumes_bot(server, 
                 handshake_host="local.test",
                 handshake_port=25565,
                 echo_payload=b"relay-check-123",
+                protocol_version=client_protocol,
                 echo_received_event=echo_received,
                 release_event=release_client,
             )
@@ -226,7 +232,7 @@ def test_local_client_handoff_relays_encrypted_traffic_then_resumes_bot(server, 
     assert client_record["port"] == server.port
     assert client_record["username"] == PROFILE_NAME
     assert client_record["uuid"] == PROFILE_ID
-    assert client_record["protocol"] == 765
+    assert client_record["protocol"] == client_protocol
     # Single-account invariant: the tool's bot was closed before the client
     # logged in, so the server never held two sessions for this account.
     assert snap_while_relaying["max_active_logins"] == 1
@@ -263,6 +269,17 @@ def test_local_client_handoff_relays_encrypted_traffic_then_resumes_bot(server, 
     engine.stop(wait=True, timeout=5.0)
     _wait_stopped(engine)
     wait_until(lambda: len(server.snapshot()["active_logins"]) == 0, timeout=5.0)
+
+
+def test_login_gate_accepts_old_and_modern_login_start_variants() -> None:
+    profile = MinecraftProfile(PROFILE_ID, PROFILE_NAME)
+    profile_uuid = uuid.UUID(hex=PROFILE_ID)
+    assert login_matches_profile(LoginStartInfo(PROFILE_NAME, profile_uuid), profile)
+    assert login_matches_profile(LoginStartInfo(PROFILE_NAME.upper(), profile_uuid), profile)
+    # Old clients (or 1.19.3-1.20.1 with Has-UUID=false) only expose a name.
+    assert login_matches_profile(LoginStartInfo(PROFILE_NAME, None), profile)
+    assert not login_matches_profile(LoginStartInfo("DifferentUser", profile_uuid), profile)
+    assert not login_matches_profile(LoginStartInfo(PROFILE_NAME, uuid.uuid4()), profile)
 
 
 def test_mismatched_local_client_is_rejected_and_bot_stays_online(server, tmp_path: Path) -> None:

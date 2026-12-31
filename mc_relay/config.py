@@ -246,7 +246,8 @@ def validate_config(
 
     if config.protocol_version != SUPPORTED_PROTOCOL:
         errors.append(
-            f"当前仅支持 Minecraft Java {SUPPORTED_VERSION}（协议 {SUPPORTED_PROTOCOL}）"
+            f"保活端当前仅支持 Minecraft Java {SUPPORTED_VERSION}（协议 {SUPPORTED_PROTOCOL}）；"
+            "本地客户端版本不受此配置项限制"
         )
     if config.auth_method != AUTH_METHOD_DEVICE_CODE:
         errors.append("仅支持 Microsoft 正版账号设备代码流认证")

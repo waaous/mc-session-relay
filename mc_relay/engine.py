@@ -14,12 +14,13 @@ from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from .account_lock import AccountInUseError, AccountMutex
-from .auth import AuthCancelled, AuthError, AuthManager, AuthSession
+from .auth import AuthCancelled, AuthError, AuthManager, AuthSession, MinecraftProfile
 from .bot import BotStopped, KeepAliveTimeout, MinecraftBot
 from .config import AppConfig
-from .constants import SUPPORTED_PROTOCOL, SUPPORTED_VERSION
+from .constants import SUPPORTED_PROTOCOL
 from .protocol import (
     ConnectionClosed,
+    LoginStartInfo,
     ProtocolError,
     RelayProtocolError,
     ServerDisconnect,
@@ -30,6 +31,20 @@ from .protocol import (
     parse_login_start_body,
     rewrite_handshake,
 )
+
+
+def login_matches_profile(login: LoginStartInfo, profile: MinecraftProfile) -> bool:
+    """Same-account gate for local clients across Login Start variants.
+
+    Modern clients include their profile UUID, which must match exactly. Old
+    clients (and 1.19.3-1.20.1 clients that omit the optional UUID) only send
+    a username; those are checked by username and the target server still
+    performs the actual online-mode authentication.
+    """
+
+    if login.username.lower() != profile.name.lower():
+        return False
+    return login.uuid is None or login.uuid.hex == profile.id
 
 
 @dataclass
@@ -843,27 +858,23 @@ class RelayEngine:
                 return
             self._handle_probe(ctx, conn, rewritten, peer)
             return
-        if info.next_state != 2:
-            return
-        if info.protocol_version != SUPPORTED_PROTOCOL:
-            message = (
-                f"本工具当前仅支持 Minecraft Java {SUPPORTED_VERSION}（协议 {SUPPORTED_PROTOCOL}）。"
-                f"检测到客户端协议 {info.protocol_version}，无法校验账号，请使用 1.20.4 客户端。"
-            )
-            self._send_login_disconnect(conn, message)
-            self.log.warning("拒绝本地客户端 %s：%s", peer, message)
+        if info.next_state not in (2, 3):
             return
 
         try:
             login_body = _read_frame_socket(
                 conn, ctx.stop_event, max_frame=4096, timeout=5.0
             )
-            login = parse_login_start_body(login_body)
+            login = parse_login_start_body(
+                login_body, protocol_version=info.protocol_version
+            )
         except (OSError, EOFError, TimeoutError, ProtocolError, ConnectionClosed) as exc:
             if not ctx.stop_event.is_set():
                 self.log.debug("本地 %s 的 Login Start 无法解析：%s", peer, exc)
                 self._send_login_disconnect(
-                    conn, "无法解析登录请求。请确认使用 Minecraft Java 1.20.4 正版客户端。"
+                    conn,
+                    "无法解析登录请求。请确认使用未被修改的正版 Minecraft Java 客户端；"
+                    "若问题持续出现，请更新本工具。",
                 )
             return
 
@@ -871,9 +882,7 @@ class RelayEngine:
         if profile is None:
             self._send_login_disconnect(conn, "工具尚未完成正版认证，请稍后重试。")
             return
-        same_name = login.username.lower() == profile.name.lower()
-        same_uuid = login.uuid.hex == profile.id
-        if not (same_name and same_uuid):
+        if not login_matches_profile(login, profile):
             message = (
                 f"本地客户端账号（{login.username}）与工具登录的正版账号（{profile.name}）不一致。"
                 "为避免同一账号会话冲突，已拒绝接入；工具的保活连接保持在线。"
@@ -884,11 +893,17 @@ class RelayEngine:
                 "拒绝本地客户端 %s：账号不一致（客户端=%s/%s，工具=%s/%s）；保活连接不受影响",
                 peer,
                 login.username,
-                login.uuid.hex,
+                login.uuid.hex if login.uuid is not None else "未提供UUID",
                 profile.name,
                 profile.id,
             )
             return
+        if login.uuid is None:
+            self.log.warning(
+                "客户端协议 %d 的 Login Start 未提供 UUID，已仅按用户名核对为同一正版账号；"
+                "实际正版验证仍由目标服务器完成",
+                info.protocol_version,
+            )
 
         try:
             rewritten = rewrite_handshake(info, ctx.target_host, ctx.target_port)
@@ -899,7 +914,15 @@ class RelayEngine:
         # The Login Start frame is forwarded byte-for-byte after the virtual
         # host is rewritten in the handshake. All later packets are opaque.
         login_frame = encode_varint(len(login_body)) + login_body
-        self._relay_local_login(ctx, conn, peer, login.username, rewritten, login_frame)
+        self._relay_local_login(
+            ctx,
+            conn,
+            peer,
+            login.username,
+            rewritten,
+            login_frame,
+            client_protocol=info.protocol_version,
+        )
 
     def _relay_local_login(
         self,
@@ -909,6 +932,8 @@ class RelayEngine:
         username: str,
         rewritten_handshake: bytes,
         login_frame: bytes,
+        *,
+        client_protocol: int,
     ) -> None:
         if not ctx.relay_gate.acquire(blocking=False):
             self._send_login_disconnect(
@@ -935,9 +960,10 @@ class RelayEngine:
                 )
             self._emit_snapshot(snapshot)
             self.log.info(
-                "本地客户端 %s（%s）请求接管账号会话；先停止保活上游以避免同账号重复登录",
+                "本地客户端 %s（%s，协议 %d）请求接管账号会话；先停止保活上游以避免同账号重复登录",
                 peer,
                 username,
+                client_protocol,
             )
             if bot is not None:
                 bot.request_stop("将会话移交给本地 Minecraft 客户端")
@@ -981,9 +1007,11 @@ class RelayEngine:
                 )
             self._emit_snapshot(snapshot)
             self.log.info(
-                "本地客户端 %s 已接管账号 %s 的服务器会话；开始透明中继 %s → %s:%d",
+                "本地客户端 %s 已接管账号 %s 的服务器会话（客户端协议 %d，保活端协议 %d）；开始透明中继 %s → %s:%d",
                 peer,
                 username,
+                client_protocol,
+                SUPPORTED_PROTOCOL,
                 ctx.listener_address or "local",
                 ctx.target_host,
                 ctx.target_port,

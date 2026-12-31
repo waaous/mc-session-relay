@@ -1,17 +1,20 @@
 # MC 会话中继
 
-一个带中文 GUI 的 **Minecraft Java Edition 1.20.4（协议 765）** 正版连接保持与本地透明中继工具，默认面向 `3c3u.org:25565`。
+一个带中文 GUI 的 **Minecraft Java 保活（1.20.4 / 协议 765）+ 本地多版本透明中继**工具，默认面向 `3c3u.org:25565`。保活端固定使用 1.20.4；同一正版账号的本地 Minecraft 客户端可以在目标服务器支持的范围内自由选择版本，经本地代理接入。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![AI Generated](https://img.shields.io/badge/AI-Generated-purple.svg)](AI_GENERATED.md)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%2064--bit-blue.svg)](#运行环境与网络)
-[![Minecraft](https://img.shields.io/badge/Minecraft%20Java-1.20.4%20%2F%20765-62b47a.svg)](#协议实现范围)
+[![KeepAlive](https://img.shields.io/badge/KeepAlive-1.20.4%20%2F%20765-62b47a.svg)](#协议实现范围)
+[![Minecraft Client](https://img.shields.io/badge/Minecraft%20client-multi--version%20(target--dependent)-62b47a.svg)](#协议实现范围)
 
 ![应用图标](assets/app.png)
 
 > 本项目是个人工具，与 Mojang、Microsoft、Prism Launcher 或 3c3u.org 均无关联。请只使用自己的正版账号，并遵守目标服务器规则及 Microsoft/Mojang 的服务条款。AFK/保活/中继工具可能被部分服务器禁止，使用前请自行确认。
 
 > **制作者：waaous** · **AI 生成声明**：本项目由 AI 编码助手（DeepSeek Harness / `deepseek-flash`）生成，由 waaous 审核并发布。详见 [AI_GENERATED.md](AI_GENERATED.md)。
+
+> **v1.1.0 起**：本地中继不再把客户端限制为 1.20.4/协议 765。客户端可用目标服务器支持的版本（已验证 1.21.11 / 协议 774）；保活端仍固定使用 1.20.4/765。客户端必须连接本地代理 `127.0.0.1:25565`，而不是直接连接 `3c3u.org`。
 
 ## 下载与仓库
 
@@ -27,7 +30,7 @@
 - **安全令牌存储**：Microsoft 刷新令牌和 Minecraft 访问令牌通过 **Windows DPAPI（当前用户）** 加密后保存在本机，不使用明文回退；日志不记录令牌。
 - **令牌刷新与过期重认证**：Minecraft 访问令牌临近过期时自动使用刷新令牌续期；刷新令牌失效、被撤销或 OAuth Client ID 改变时提示重新登录。
 - **空闲保活**：无客户端接入时，内置无头 1.20.4 客户端完成正版加密登录、配置阶段并进入游戏状态，原样应答配置/游戏阶段的 `KeepAlive` 与 `Ping`，不会发送协议不允许的主动心跳。
-- **本地透明中继**：同一正版账号的 Minecraft 客户端连接本地端口后，工具校验其用户名与 UUID，关闭保活端，将握手虚拟主机改写为目标服务器，再把包括登录加密握手在内的后续 TCP 字节流双向透明转发。
+- **本地透明中继**：同一正版账号的 Minecraft 客户端连接本地端口后，工具校验其账号（现代客户端核对用户名与 UUID，旧版客户端按协议格式核对用户名/可选 UUID），关闭保活端，将握手虚拟主机改写为目标服务器，再把包括登录加密握手在内的后续 TCP 字节流按客户端原始协议双向透明转发。客户端版本不受工具限制，只需目标服务器支持。
 - **单一账号会话管理**：同一账号在工具实例间有命名互斥锁；客户端介入时会先让出保活上游，客户端退出后再恢复保活，避免工具与客户端同时以同一账号登录而互踢。
 - **生命周期管理**：上游异常断开检测、登录/配置阶段超时、可选自动重连、指数退避 + 随机抖动、“在其他位置登录”类踢出后的 60 秒避让；断开时关闭监听、上游、活动中继与认证临时状态。
 
@@ -35,7 +38,7 @@
 
 ### 使用安装包（推荐）
 
-从 [GitHub Releases](https://github.com/waaous/mc-session-relay/releases/latest) 下载 `MCSessionRelay-Setup-1.0.0.exe` 并双击运行：
+从 [GitHub Releases](https://github.com/waaous/mc-session-relay/releases/latest) 下载 `MCSessionRelay-Setup-1.1.0.exe` 并双击运行：
 
 - 默认按当前 Windows 用户安装到 `%LOCALAPPDATA%\Programs\MCSessionRelay`，**不需要管理员权限**。
 - 自动创建开始菜单快捷方式，可选创建桌面快捷方式；安装完成后可勾选直接启动。
@@ -53,12 +56,14 @@
 2. 浏览器会自动打开 Microsoft 登录页（也可点击“打开登录页”）。输入界面显示的一次性代码，并用拥有 Minecraft Java Edition 的 Microsoft 账号完成授权。
 3. 授权成功后，主界面“正版认证”显示 `已登录 · 角色名`。必要时打开 **设置** 修改目标、本地端口、重连与保活参数，点击 **保存配置**。
 4. 点击 **开始连接**。认证与上游登录完成后，“当前连接状态”显示 `在线（保活中）`，上游服务器显示 `已在线`，本地监听显示 `监听中 · 127.0.0.1:25565`。
-5. 启动 Minecraft Java Edition **1.20.4**，使用**同一个 Microsoft 正版账号**登录官方启动器。在多人游戏中添加服务器 `127.0.0.1:25565` 并加入。
+5. 启动 Minecraft Java 客户端（**版本只需目标服务器支持**；例如 1.20.4，或 1.21.11 / 协议 774），使用**同一个 Microsoft 正版账号**登录官方启动器。在多人游戏中添加服务器 `127.0.0.1:25565` 并加入。
    - 工具检测到该登录请求后，会先关闭保活端，再把客户端会话透明中继到 `3c3u.org:25565`。界面显示 `在线（客户端中继）`。
    - 客户端退出后，工具自动恢复保活端（短暂离线重登后回到 `在线（保活中）`）。
 6. 点击 **断开连接** 关闭本地监听与上游连接。需要删除本机令牌时再点击 **退出登录**。
 
 > 不要让同一个账号在工具保活期间**直接**连接 `3c3u.org`，否则可能触发“已在其他地方登录”互踢。正确方式是始终通过本地监听地址接入。
+
+> 工具不会自动拦截发往 `3c3u.org` 的直连流量：客户端必须在服务器地址中填写 `127.0.0.1:25565`（或你配置的本地监听地址）。如果直接连接 `3c3u.org`，在保活端已在线时通常会看到 `You are already connected to this proxy!`。
 
 ### 从源码运行
 
@@ -91,7 +96,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build-installer.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Installer
 ```
 
-安装包输出为 `dist\MCSessionRelay-Setup-1.0.0.exe`。安装脚本位于 `installer/MCSessionRelay.iss`，界面使用简体中文/英文。
+安装包输出为 `dist\MCSessionRelay-Setup-<版本>.exe`（当前为 `MCSessionRelay-Setup-1.1.0.exe`）。安装脚本位于 `installer/MCSessionRelay.iss`，界面使用简体中文/英文。
 
 打包后的可执行文件也带有无需网络、无需账号的自检：
 
@@ -139,7 +144,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 - `api.minecraftservices.com`（HTTPS 443，Minecraft 登录与档案）
 - `sessionserver.mojang.com`（HTTPS 443，正版会话加入登记）
 
-本地需要有空闲的监听端口，默认 `127.0.0.1:25565`。若使用中继，Minecraft Java Edition 1.20.4 客户端应连接该本地地址；客户端本身还需要能访问目标服务器。
+本地需要有空闲的监听端口，默认 `127.0.0.1:25565`。若使用中继，Minecraft Java 客户端应连接该本地地址；客户端版本只需目标服务器支持。客户端本身还需要能访问目标服务器。
 
 ## 关键设计说明：单账号“接管”到底是怎么实现的
 
@@ -212,7 +217,7 @@ c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb
 | 目标服务器端口 | `25565` | 1–65535 |
 | 本地监听地址 | `127.0.0.1` | IP 地址或 `localhost`；非环回地址会记录安全警告 |
 | 本地监听端口 | `25565` | 1–65535；目标为环回地址且端口相同时拒绝，防止代理回环 |
-| 协议版本 | `765`（Java 1.20.4） | 当前版本固定支持；不匹配会拒绝本地登录客户端 |
+| 保活端协议 | `765`（Java 1.20.4） | 保活端固定使用 765；本地客户端版本不受此配置限制，能否加入由目标服务器支持范围决定 |
 | 认证方式 | Microsoft 设备代码流 | 当前唯一支持的认证方式 |
 | OAuth Client ID | 见上文 | 必须是标准 UUID |
 | 自动重连 | 开启 | 关闭时上游异常断开后停止并关闭本地监听 |
@@ -232,9 +237,9 @@ c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb
 
 ## 协议实现范围
 
-当前按 **Minecraft Java 1.20.4 / 协议 765** 实现并验证：
+**保活端**按 **Minecraft Java 1.20.4 / 协议 765** 实现并验证：
 
-- 握手 `next_state=1`（服务器列表查询）或 `2`（登录）。
+- 握手 `next_state=1`（服务器列表查询）或 `2`（登录）；本地中继另外允许 `3`（1.20.5+ Transfer）。
 - 登录：Login Start（用户名 + UUID）、Encryption Request/Response（RSA PKCS#1 v1.5 + AES/CFB8，key = IV = 16 字节随机共享密钥）、会话服务器 join、Set Compression、Login Success、Login Acknowledged、Login Plugin Request（按协议回复“未理解”）。
 - 配置阶段：Client Information、Registry Data、Feature Flags、Update Tags、Finish Configuration、配置阶段 KeepAlive/Ping、资源包请求。
 - 游戏阶段：Join Game 后进入在线状态；原样应答 KeepAlive；应答 Ping、Chunk Batch Start（回报期望速率）；处理重新进入配置（Start Configuration）；资源包请求按“拒绝”合法应答；识别服务器断开原因。
@@ -242,7 +247,14 @@ c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb
 
 资源包会被**如实拒绝**（`declined`），因为无头保活端不能加载资源包。若服务器强制资源包并因此踢出，可在日志中看到原因；工具不会伪称资源包已加载。未知的游戏数据包（区块、实体、聊天、计分板等）被安全忽略，不需要空闲客户端回应；配置阶段遇到不认识的包会记录调试日志。
 
-目标服务器将来升级到其他协议版本时，需要更新本工具；当前版本不会尝试用错误的协议版本伪装登录。
+**本地客户端**按原始协议透明转发，不翻译、不改写协议版本：
+
+- 握手协议版本保持客户端原值，只改写虚拟主机/端口；后续登录、加密、配置、游戏数据全部按原始 TCP 字节流转发。
+- Login Start 账号校验按协议年代处理：协议 ≤760（1.19.2 及更早）只有用户名；761–763（1.19.3–1.20.1）为用户名 + 可选 UUID；≥764（1.20.2+）为用户名 + UUID。更新版本可能在尾部追加字段，工具会忽略未知尾部字段，账号校验后仍原样转发。
+- 已对真实目标验证协议 774（Minecraft 1.21.11）的登录握手可到达 Encryption Request；自动化测试覆盖了 765 与 774 客户端经本地代理的完整中继。客户端能否最终进入服务器取决于目标服务器及其 ViaVersion/版本支持。
+- 目标服务器将来如果连保活端使用的 765 协议都不再支持，则需要更新保活端实现；本地客户端可用的版本范围始终由目标服务器决定。
+
+> 工具不会拦截直连 `3c3u.org` 的流量，也不会对服务端数据包做版本翻译。客户端必须连接本地监听地址；服务器是否接受某个客户端版本与工具无关。
 
 ## 日志与故障排查
 
@@ -254,7 +266,8 @@ c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb
 | 提示“需要重新登录/刷新令牌失效” | 令牌被撤销、过期或 Client ID 已更改。点击“登录 Microsoft”重新授权；“退出登录”可删除旧令牌。 |
 | 本地监听启动失败 | 端口被占用（例如另一个工具或 Minecraft 服务端占用 25565）。在设置中改用其他端口，并让客户端连接对应端口。 |
 | 客户端被拒绝，提示账号不一致 | Minecraft 客户端必须用与工具相同的 Microsoft 账号登录官方启动器；离线模式/其他账号会被拒绝，保活连接不受影响。 |
-| 客户端被拒绝，提示协议不支持 | 使用 Minecraft Java **1.20.4** 客户端；其他版本不在当前支持范围内。 |
+| 客户端版本被服务器拒绝（提示 Outdated client/Server 等） | v1.1.0 起工具不再限制本地客户端版本；请确认目标服务器支持该版本，或换一个服务器支持的客户端版本。保活端本身固定为 1.20.4/765。 |
+| 客户端直接连接出现 `You are already connected to this proxy!` | 客户端仍在直连 `3c3u.org`。请改为连接本地代理 `127.0.0.1:25565`（或你设置的本地监听地址）。 |
 | 客户端登录后短暂掉线又恢复保活 | 这是单账号移交/恢复过程。检查日志中的“本地客户端接管”“中继结束”“恢复保活”。 |
 | 频繁掉线并被服务器以重复登录为由踢出 | 确认没有在工具之外直接登录同一账号；确认另一个工具实例未运行。日志会记录退避与踢出原因。若服务器要求强制资源包，日志会出现“资源包装…回复拒绝”。 |
 | 一直无法上线，日志显示保活超时 | 上游无数据超过“保活超时判定”秒。检查目标地址、端口、网络和服务器状态；自动重连会按退避继续尝试。 |
@@ -264,19 +277,19 @@ c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb
 
 ## 测试与验证
 
-测试套件共 89 项（`pytest`），覆盖：
+测试套件共 93 项（`pytest`），覆盖：
 
-- VarInt、字符串、压缩帧、加密连接、心跳/登录数据包解析、握手改写与 NBT/JSON 断开原因；
+- VarInt、字符串、压缩帧、加密连接、心跳/登录数据包解析、握手改写、Transfer intent、多版本 Login Start 解析与 NBT/JSON 断开原因；
 - 配置默认值、归一化、非法输入、回环检测、原子保存/读取、损坏配置、日志路径；
 - Windows DPAPI 加解密、密文篡改检测、文件不含明文令牌；
 - Microsoft 设备代码、Xbox/XSTS/Minecraft 交换链、错误映射、过期刷新与 refresh token 轮换、失效清理、退出登录；
-- 协议级假服务器集成测试：真实 RSA/AES 在线模式握手、压缩、配置阶段 Ping、KeepAlive 应答；客户端经本地代理的完整加密登录、游戏阶段回显、字节统计；账号不匹配时保活不中断；状态查询不打断保活；上游断开自动重连；关闭自动重连；同账号第二引擎被互斥锁拒绝；中继中断开清理；同账号最大并发会话数为 1；
+- 协议级假服务器集成测试：真实 RSA/AES 在线模式握手、压缩、配置阶段 Ping、KeepAlive 应答；协议 765 与 774 的本地客户端经代理完成登录、游戏阶段回显、字节统计；旧版/现代 Login Start 的账号门校验；账号不匹配时保活不中断；状态查询不打断保活；上游断开自动重连；关闭自动重连；同账号第二引擎被互斥锁拒绝；中继中断开清理；同账号最大并发会话数为 1；
 - Tk 隐藏窗口冒烟测试：主界面六个状态卡、按钮联动、设备代码面板显示/取消、设置四页签、非法校验、保存后的磁盘/引擎/界面联动、恢复默认值、已登录账号展示。
 
 本次交付前已执行：
 
 ```text
-89 passed
+93 passed
 ```
 
 并对真实目标做过一次不含账号凭据的只读连通探测（`tools/probe_server.py`）：
@@ -289,12 +302,24 @@ Ping/Pong 往返：15.0 ms
   serverId 长度：0；RSA 公钥 DER：162 字节；verify token：4 字节
 ```
 
-这说明目标在交付时确实使用协议 765 且启用正版加密校验。**使用真实正版账号的登录、3c3u.org 实机在线与完整游戏客户端实机中继需要用户自己的 Microsoft 账号授权，交付环境未执行这一步**；GUI 的桌面截图验收也因当前会话未获得屏幕访问授权而未进行，界面通过上述 Tk 组件级测试、透明隐藏窗口几何检查，以及打包 EXE 内置的 `--gui-smoke-test`（在隐藏窗口中构建真实主界面）验证。
+再以协议 774（Minecraft 1.21.11）握手探测：
+
+```text
+目标：3c3u.org:25565（登录握手协议 774）
+状态查询成功：§53C3U.org§r / 协议 774；在线 637 / 上限 512
+Ping/Pong 往返：16.0 ms
+登录阶段响应：Encryption Request（在线模式校验已启用）
+  serverId 长度：0；RSA 公钥 DER：162 字节；verify token：4 字节；Should Authenticate=True
+```
+
+这说明目标服务器接受 1.21.11（协议 774）的登录握手并返回正版加密请求；协议 774 的 Encryption Request 末尾带有 `Should Authenticate` 布尔字段，本地中继会原样转发。保活端仍固定使用目标支持的 1.20.4/765。
+
+**使用真实正版账号的登录、3c3u.org 实机在线与完整游戏客户端实机中继需要用户自己的 Microsoft 账号授权，交付环境未执行这一步**；GUI 的桌面截图验收也因当前会话未获得屏幕访问授权而未进行，界面通过上述 Tk 组件级测试、透明隐藏窗口几何检查，以及打包 EXE 内置的 `--gui-smoke-test`（在隐藏窗口中构建真实主界面）验证。
 
 安装包已完成构建与安装/卸载验证：
 
-- 使用 Inno Setup 6.7.4 生成 `MCSessionRelay-Setup-1.0.0.exe`，支持简体中文/英文向导。
-- 在临时目录静默安装成功，安装后的 `MCSessionRelay.exe` 与发布 EXE 的 SHA-256 一致；安装后的主程序 `--self-test` 与 `--gui-smoke-test` 均通过。
+- 使用 Inno Setup 6.7.4 生成 `MCSessionRelay-Setup-1.1.0.exe`，支持简体中文/英文向导。
+- 在临时目录静默安装 v1.0.0 后再覆盖升级到 v1.1.0 成功；安装后的 `MCSessionRelay.exe` 版本为 1.1.0，且与发布 EXE 的 SHA-256 一致；安装后的主程序 `--self-test` 与 `--gui-smoke-test` 均通过。
 - 静默卸载成功，安装目录与卸载注册表项均已移除。
 - 安装包当前未签名（`NotSigned`），首次运行可能触发 Windows SmartScreen 提示。
 
@@ -321,7 +346,7 @@ tools/
   generate_icon.py         图标生成（仅开发）
 assets/                    图标
 dist/MCSessionRelay.exe    打包后的 Windows 可执行文件（由 build.ps1 生成，不提交到 Git）
-dist/MCSessionRelay-Setup-1.0.0.exe  安装包（由 build-installer.ps1 生成，不提交到 Git）
+dist/MCSessionRelay-Setup-1.1.0.exe  安装包（由 build-installer.ps1 生成，不提交到 Git）
 installer/
   MCSessionRelay.iss       Inno Setup 安装脚本
   ChineseSimplified.isl    官方仓库中的简体中文语言文件（原作者 Zhenghan Yang / Kira，文件头保留）
@@ -330,12 +355,17 @@ build-installer.ps1        生成 EXE 安装包
 
 ## 已知边界与安全提醒
 
-- 仅支持 Windows（令牌保护依赖 DPAPI）和 Minecraft Java 1.20.4（协议 765）。
+- 支持 Windows（令牌保护依赖 DPAPI）。保活端固定使用 Minecraft Java 1.20.4（协议 765）；本地客户端版本不受工具限制，但必须为目标服务器支持的 Java 版本，且同一次中继只允许一个客户端。
 - 空保活端不等于真实玩家客户端：它不移动、不渲染世界、不回应服务器插件要求、不加载资源包。若服管要求真实玩家行为或禁止挂机/中继，请勿使用。
 - 中继在登录前只解析握手与 Login Start；之后不解析、不修改加密内容，也不缓存完整游戏数据包。它不做抗 DPI、混淆、反检测或隐藏流量；不要把本地监听暴露到不可信网络。
 - 服务器列表查询使用临时上游 TCP 连接，不消耗账号登录槽位；本地登录客户端使用单账号互斥门，同一时间只允许一个中继客户端。
 - 本工具不实现“多账号池”“自动聊天”“自动移动”“绕过封禁”“伪造正版验证”等功能。
 - 安装包与主程序均未做代码签名；如 Windows SmartScreen 提示未知发布者，请先核对 Release 页面 SHA-256。安装包默认按当前用户安装，不写入系统级目录。
+
+## 更新记录
+
+- **v1.1.0**：本地中继不再把客户端限制为协议 765；按协议年代解析 Login Start（旧版仅用户名、1.19.3–1.20.1 可选 UUID、1.20.2+ 用户名+UUID）并在校验后原样转发；支持 1.20.5+ Transfer intent（`next_state=3`）；已验证协议 774（1.21.11）客户端可到达 Encryption Request 并完成自动化中继测试；保活端仍为 1.20.4/765；GUI 文案与安装包更新。
+- **v1.0.0**：初版，包含 Microsoft 设备代码认证、DPAPI 令牌存储、1.20.4 保活、本地中继、GUI、安装包。
 
 ## 作者与 AI 生成声明
 

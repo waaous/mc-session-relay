@@ -1,5 +1,6 @@
 param(
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [string]$AppExe = ""
 )
 
 # ASCII-only on purpose: Windows PowerShell 5.1 misreads BOM-less UTF-8 scripts.
@@ -11,9 +12,13 @@ if (-not (Test-Path $python)) {
     throw "Missing .venv. Create it and install requirements-dev.txt first."
 }
 
-$appExe = Join-Path $PSScriptRoot "dist\MCSessionRelay.exe"
-if (-not (Test-Path $appExe)) {
-    throw "Missing dist\MCSessionRelay.exe. Run .\build.ps1 first."
+if ($AppExe) {
+    $appExe = (Resolve-Path -LiteralPath $AppExe).Path
+} else {
+    $appExe = Join-Path $PSScriptRoot "dist\MCSessionRelay.exe"
+    if (-not (Test-Path $appExe)) {
+        throw "Missing dist\MCSessionRelay.exe. Run .\build.ps1 first."
+    }
 }
 
 if (-not $SkipTests) {
@@ -42,7 +47,11 @@ $version = (& $python -c "import mc_relay; print(mc_relay.APP_VERSION)").Trim()
 if (-not $version) { throw "Unable to read application version." }
 
 $ErrorActionPreference = "Continue"
-& $iscc "/DMyAppVersion=$version" "installer\MCSessionRelay.iss"
+if ($AppExe) {
+    & $iscc "/DMyAppVersion=$version" "/DMySourceExe=$appExe" "installer\MCSessionRelay.iss"
+} else {
+    & $iscc "/DMyAppVersion=$version" "installer\MCSessionRelay.iss"
+}
 $isccExit = $LASTEXITCODE
 $ErrorActionPreference = "Stop"
 if ($isccExit -ne 0) { throw "Inno Setup compilation failed." }

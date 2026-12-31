@@ -360,7 +360,7 @@ class _FakeSession:
         if next_state == 1:
             self._handle_status(host, port, protocol_version)
             return
-        if next_state != 2:
+        if next_state not in (2, 3):
             raise ProtocolError("invalid next_state")
         self._handle_login(host, port, protocol_version)
 
@@ -515,11 +515,18 @@ def client_login_and_echo(
     handshake_host: str = "local.test",
     handshake_port: int = 25565,
     echo_payload: bytes = b"relay-check",
+    protocol_version: int = 765,
     timeout: float = 10.0,
     echo_received_event: threading.Event | None = None,
     release_event: threading.Event | None = None,
 ) -> bytes:
-    """Act as a real local Minecraft 1.20.4 client through the relay."""
+    """Act as a local Minecraft client through the relay.
+
+    The helper uses the 1.20.4 login/configuration packet flow. Setting
+    ``protocol_version`` lets tests prove that the local proxy does not reject
+    a non-765 handshake before relaying it; the fake server likewise does not
+    implement version translation.
+    """
 
     sock = socket.create_connection((host, port), timeout=timeout)
     conn = PacketConnection(sock)
@@ -527,7 +534,7 @@ def client_login_and_echo(
     try:
         conn.send_packet(
             0x00,
-            encode_varint(765)
+            encode_varint(protocol_version)
             + encode_string(handshake_host)
             + struct.pack(">H", handshake_port)
             + encode_varint(2),

@@ -473,12 +473,14 @@ class SettingsDialog:
         self._hint(
             tab,
             10,
-            "协议版本：Minecraft Java 1.20.4（765）。工具空闲时由内置保活端保持正版在线；"
+            "保活端协议：Minecraft Java 1.20.4（765），用于在没有客户端接入时保持正版在线。"
+            "本地客户端可以使用目标服务器支持的其他 Minecraft Java 版本（例如 1.21.x）："
+            "工具校验握手与 Login Start 后，会按客户端原始协议透传全部后续数据，不限制客户端版本。\n\n"
             "同一账号的 Minecraft 客户端接入本地端口后，工具会先关闭保活端，再将该客户端的会话透明中继到目标服务器，"
             "并在客户端退出后恢复保活。这样可避免工具与客户端同时以同一账号登录而互踢。\n\n"
             "中继只改写握手包中的虚拟主机/端口，使其指向目标服务器；Login Start 及后续登录、加密、配置、"
             "游戏数据包均按原顺序、按原始 TCP 字节流转发。客户端必须使用与工具相同的正版账号，"
-            "协议 765（1.20.4）以外的客户端会被拒绝。",
+            "客户端所选版本是否能进入服务器由目标服务器决定。旧版客户端 Login Start 不含 UUID 时仅按用户名核对账号。",
             pady=(0, 0),
         )
 
@@ -933,7 +935,7 @@ class RelayApp:
         ttk.Label(title_box, text="MC 会话中继", style="Title.TLabel").pack(anchor="w")
         ttk.Label(
             title_box,
-            text="Minecraft Java 1.20.4 · 正版连接保持 · 本地透明中继 · 单账号会话管理",
+            text="Minecraft Java 1.20.4 保活 · 客户端多版本透明中继 · 单账号会话管理",
             style="Subtitle.TLabel",
         ).pack(anchor="w", pady=(2, 0))
         controls = ttk.Frame(header)
@@ -1205,7 +1207,7 @@ class RelayApp:
     def _update_static_texts(self) -> None:
         listen = f"[{self.config.listen_host}]:{self.config.listen_port}" if ":" in self.config.listen_host else f"{self.config.listen_host}:{self.config.listen_port}"
         self.hint_var.set(
-            f"本地客户端接入地址：{listen}  ·  Minecraft Java 1.20.4  ·  必须使用同一正版账号\n"
+            f"本地客户端接入地址：{listen}  ·  客户端版本由目标服务器决定（保活端 1.20.4）  ·  必须使用同一正版账号\n"
             f"配置文件：{self.store.path}  ·  日志文件：{self.config.log_file}"
         )
 
@@ -1370,7 +1372,7 @@ class RelayApp:
             "binding": "准备中",
         }
         mode_text = mode_map.get(s.phase, s.mode)
-        target_text = f"{s.target}\n协议 {s.protocol} · Java 1.20.4"
+        target_text = f"{s.target}\n保活协议 {s.protocol} · Java 1.20.4"
 
         self.card_values["state"].configure(text=state_text, fg=state_color)
         self.card_values["auth"].configure(text=self._auth_display_text(short=True))

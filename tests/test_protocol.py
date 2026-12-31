@@ -164,6 +164,51 @@ def test_handshake_parse_rewrite_and_login_start() -> None:
         parse_login_start_body(b"\x01" + encode_string("Player") + uid.bytes)
 
 
+def test_handshake_accepts_transfer_intent() -> None:
+    body = (
+        b"\x00"
+        + encode_varint(774)
+        + encode_string("3c3u.org")
+        + struct.pack(">H", 25565)
+        + encode_varint(3)
+    )
+    info = parse_handshake_body(body)
+    assert (info.protocol_version, info.next_state) == (774, 3)
+    rewritten = rewrite_handshake(info, "127.0.0.1", 25565)
+    length, pos = decode_varint(rewritten)
+    parsed = parse_handshake_body(rewritten[pos : pos + length])
+    assert (parsed.protocol_version, parsed.next_state) == (774, 3)
+
+
+def test_login_start_parser_supports_multiple_protocol_versions() -> None:
+    uid = uuid.uuid4()
+    # 1.8-style Login Start: name only (protocol 760 and older).
+    legacy = parse_login_start_body(b"\x00" + encode_string("Legacy"), protocol_version=760)
+    assert (legacy.username, legacy.uuid) == ("Legacy", None)
+
+    # 1.19.3-1.20.1: Has-UUID flag + optional UUID.
+    no_uuid = parse_login_start_body(
+        b"\x00" + encode_string("Optional") + b"\x00", protocol_version=762
+    )
+    assert (no_uuid.username, no_uuid.uuid) == ("Optional", None)
+    with_uuid = parse_login_start_body(
+        b"\x00" + encode_string("Optional") + b"\x01" + uid.bytes, protocol_version=762
+    )
+    assert (with_uuid.username, with_uuid.uuid) == ("Optional", uid)
+
+    # 1.20.2-1.20.4 and 1.21.11 (774): name + UUID. Unknown trailing fields
+    # from future/newer protocols must not break the account gate.
+    for protocol in (764, 765, 774, 775):
+        parsed = parse_login_start_body(
+            b"\x00" + encode_string("Modern") + uid.bytes + b"\x00\x01future-extra",
+            protocol_version=protocol,
+        )
+        assert (parsed.username, parsed.uuid) == ("Modern", uid)
+
+    with pytest.raises(ProtocolError):
+        parse_login_start_body(b"\x00" + encode_string("Modern"), protocol_version=774)
+
+
 def test_handshake_frame_builder_matches_rewrite() -> None:
     frame = build_handshake_frame(765, "3c3u.org", 25565, 1)
     length, pos = decode_varint(frame)
